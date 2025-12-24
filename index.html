@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>香皂大作战 - 洁净卫士</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- 微信分享优化 -->
+    <meta property="og:title" content="香皂大作战 - 手机H5游戏">
+    <meta property="og:description" content="帮助香皂消灭灰尘、油污、螨虫和细菌！">
+    <meta property="og:image" content="https://via.placeholder.com/300x300/4FC3F7/FFFFFF?text=香皂大作战">
+    <meta property="og:url" content="https://soap-game.netlify.app">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB, #E0F7FF);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: #333;
+            touch-action: none; /* 防止页面滚动 */
+            -webkit-user-select: none;
+            user-select: none;
+            overscroll-behavior-y: none; /* 防止下拉刷新 */
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 85vh;
+            max-height: 850px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #000;
+            touch-action: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #top-ui {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 15px;
+            align-items: center;
+        }
+        
+        #score-display, #level-display {
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+        }
+        
+        #health-container {
+            display: flex;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px 15px;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+        }
+        
+        #health-text {
+            color: white;
+            font-weight: bold;
+            margin-right: 10px;
+            font-size: 14px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+        
+        #health-bar-container {
+            width: 100px;
+            height: 12px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid white;
+        }
+        
+        #health-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(to right, #4CAF50, #8BC34A);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+        
+        #controls-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 16px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 20px;
+            width: 80%;
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+            z-index: 15;
+            backdrop-filter: blur(10px);
+        }
+        
+        #controls-info.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        #game-over-screen, #level-complete-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            display: none;
+            backdrop-filter: blur(10px);
+        }
+        
+        h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #81C784;
+            text-shadow: 0 0 10px rgba(129, 199, 132, 0.5);
+        }
+        
+        .screen-text {
+            font-size: 1.2rem;
+            margin-bottom: 25px;
+            max-width: 90%;
+            line-height: 1.5;
+        }
+        
+        .btn {
+            background: linear-gradient(to right, #4FC3F7, #29B6F6);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s;
+            touch-action: manipulation;
+            pointer-events: auto;
+        }
+        
+        .btn:hover, .btn:active {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+        }
+        
+        /* 淘宝链接按钮 - 优化为唤起淘宝APP */
+        #taobao-link {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #FF6B6B;
+            font-size: 14px;
+            text-decoration: none;
+            background: linear-gradient(135deg, #FFE4E1, #FFFFFF);
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-weight: bold;
+            z-index: 25;
+            pointer-events: auto;
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.3);
+            border: 2px solid #FF6B6B;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        
+        #taobao-link:hover {
+            background: white;
+            transform: translateX(-50%) scale(1.05);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+        }
+        
+        #taobao-link:active {
+            transform: translateX(-50%) scale(0.98);
+        }
+        
+        .taobao-icon {
+            font-size: 18px;
+        }
+        
+        /* 微信兼容性优化 */
+        @media (max-width: 768px) {
+            body {
+                height: 100vh;
+                padding: 0;
+                background: #000;
+            }
+            
+            #game-container {
+                max-width: 100%;
+                height: 100vh;
+                max-height: 100vh;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            
+            h2 {
+                font-size: 1.7rem;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 1.1rem;
+            }
+            
+            #score-display, #level-display {
+                font-size: 16px;
+                padding: 6px 12px;
+            }
+            
+            #health-container {
+                padding: 4px 10px;
+            }
+            
+            #health-bar-container {
+                width: 90px;
+            }
+            
+            #taobao-link {
+                font-size: 13px;
+                padding: 10px 20px;
+                bottom: 25px;
+            }
+            
+            #controls-info {
+                font-size: 14px;
+                padding: 12px 20px;
+            }
+        }
+        
+        @media (max-width: 380px) {
+            #top-ui {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                top: 5px;
+            }
+            
+            #score-display, #level-display, #health-container {
+                width: auto;
+            }
+            
+            #taobao-link {
+                bottom: 20px;
+                width: 85%;
+                justify-content: center;
+            }
+        }
+        
+        /* 防止微信下拉刷新 */
+        .no-scroll {
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* 触摸反馈效果 */
+        .touch-feedback {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(79, 195, 247, 0.3);
+            pointer-events: none;
+            z-index: 30;
+            animation: ripple 0.6s ease-out;
+        }
+        
+        @keyframes ripple {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui-overlay">
+            <div id="top-ui">
+                <div id="score-display">分数: 0</div>
+                <div id="health-container">
+                    <div id="health-text">生命值:</div>
+                    <div id="health-bar-container">
+                        <div id="health-bar"></div>
+                    </div>
+                </div>
+                <div id="level-display">第1关</div>
+            </div>
+            
+            <div id="controls-info">手指移动控制香皂，点击/长按发射子弹</div>
+        </div>
+        
+        <div id="game-over-screen">
+            <h2>游戏结束</h2>
+            <p class="screen-text" id="final-score">你的分数: 0</p>
+            <p class="screen-text" id="final-level">到达关卡: 1</p>
+            <button class="btn" id="restart-btn">重新开始</button>
+        </div>
+        
+        <div id="level-complete-screen">
+            <h2>关卡完成!</h2>
+            <p class="screen-text" id="level-score">本关分数: 0</p>
+            <p class="screen-text" id="next-level-info">下一关目标: 200分</p>
+            <button class="btn" id="continue-btn">继续下一关</button>
+        </div>
+        
+        <!-- 淘宝链接按钮 - 唤起淘宝APP -->
+        <a href="javascript:void(0);" 
+           onclick="openTaobaoShop()"
+           id="taobao-link">
+            <span class="taobao-icon">🛒</span>
+            <span>逛逛我们的淘宝店</span>
+        </a>
+    </div>
+    
+    <script>
+        // 微信浏览器检测与优化
+        const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+        
+        // 游戏核心变量
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const levelCompleteScreen = document.getElementById('level-complete-screen');
+        const restartBtn = document.getElementById('restart-btn');
+        const continueBtn = document.getElementById('continue-btn');
+        const scoreDisplay = document.getElementById('score-display');
+        const levelDisplay = document.getElementById('level-display');
+        const healthBar = document.getElementById('health-bar');
+        const healthText = document.getElementById('health-text');
+        const controlsInfo = document.getElementById('controls-info');
+        const finalScoreText = document.getElementById('final-score');
+        const finalLevelText = document.getElementById('final-level');
+        const levelScoreText = document.getElementById('level-score');
+        const nextLevelText = document.getElementById('next-level-info');
+        
+        // 设置Canvas尺寸
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // 初始化鼠标位置到中心
+            game.mouseX = canvas.width / 2;
+            game.mouseY = canvas.height / 2;
+            soap.x = canvas.width / 2;
+            soap.y = canvas.height / 2;
+        }
+        
+        // 游戏状态
+        let game = {
+            running: true,
+            score: 0,
+            level: 1,
+            levelScore: 0,
+            health: 100,
+            maxHealth: 100,
+            gameOver: false,
+            levelComplete: false,
+            backgroundY: 0,
+            speedMultiplier: 1,
+            enemies: [],
+            bullets: [],
+            particles: [],
+            lastEnemySpawn: 0,
+            isShooting: false,
+            mouseX: 0,
+            mouseY: 0,
+            controlsTimer: null,
+            gameStartTime: Date.now(),
+            touchId: null // 用于多点触控跟踪
+        };
+        
+        // 关卡目标分数
+        const levelTargets = [0, 100, 200, 400, 800, 1600, 3200, 6400];
+        // 关卡速度加成
+        const levelSpeedMultipliers = [0, 1.0, 1.1, 1.3, 1.6, 2.0, 2.5, 3.1];
+        
+        // 香皂对象
+        const soap = {
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 40,
+            speed: 6,
+            bulletSpeed: 10,
+            lastShot: 0,
+            shootDelay: 200
+        };
+        
+        // 家庭场景背景
+        const backgrounds = [
+            {color: '#E8F5E9', name: 'MOYE浴室'},
+            {color: '#FFF3E0', name: 'MOYE厨房'},
+            {color: '#F3E5F5', name: 'MOYE卧室'},
+            {color: '#E1F5FE', name: 'MOYE客厅'},
+            {color: '#F1F8E9', name: 'MOYE阳台'},
+        ];
+        
+        // 敌人类型
+        const enemyTypes = [
+            { 
+                name: '灰尘', 
+                color: '#9E9E9E', 
+                text: '尘', 
+                speed: 1.5, 
+                health: 1, 
+                size: 30, 
+                score: 10,
+                shape: 'circle'
+            },
+            { 
+                name: '油污', 
+                color: '#FFB74D', 
+                text: '油', 
+                speed: 1.2, 
+                health: 2, 
+                size: 35, 
+                score: 15,
+                shape: 'blob'
+            },
+            { 
+                name: '螨虫', 
+                color: '#8D6E63', 
+                text: '螨', 
+                speed: 2.0, 
+                health: 1, 
+                size: 25, 
+                score: 20,
+                shape: 'oval'
+            },
+            { 
+                name: '细菌', 
+                color: '#4CAF50', 
+                text: '毒', 
+                speed: 1.8, 
+                health: 3, 
+                size: 40, 
+                score: 25,
+                shape: 'amoeba'
+            }
+        ];
+        
+        // 初始化游戏
+        function initGame() {
+            game.running = true;
+            game.gameOver = false;
+            game.levelComplete = false;
+            game.score = 0;
+            game.levelScore = 0;
+            game.level = 1;
+            game.health = game.maxHealth;
+            game.enemies = [];
+            game.bullets = [];
+            game.particles = [];
+            game.backgroundY = 0;
+            game.speedMultiplier = levelSpeedMultipliers[game.level];
+            game.lastEnemySpawn = 0;
+            game.gameStartTime = Date.now();
+            
+            soap.x = canvas.width / 2;
+            soap.y = canvas.height / 2;
+            
+            // 显示控制提示，3秒后消失
+            controlsInfo.classList.remove('hidden');
+            clearTimeout(game.controlsTimer);
+            game.controlsTimer = setTimeout(() => {
+                controlsInfo.classList.add('hidden');
+            }, 3000);
+            
+            updateUI();
+        }
+        
+        // 绘制香皂
+        function drawSoap() {
+            ctx.save();
+            ctx.translate(soap.x, soap.y);
+            
+            ctx.fillStyle = '#F8BBD0';
+            ctx.beginPath();
+            ctx.roundRect(-soap.width/2, -soap.height/2, soap.width, soap.height, 10);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(-soap.width/4, -soap.height/4, soap.width/6, soap.height/4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            for (let i = 0; i < 3; i++) {
+                const bubbleX = Math.random() * soap.width - soap.width/2;
+                const bubbleY = Math.random() * soap.height - soap.height/2;
+                const bubbleSize = Math.random() * 5 + 3;
+                
+                ctx.beginPath();
+                ctx.arc(bubbleX, bubbleY, bubbleSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 18px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 5;
+            ctx.fillText('MOYE', 0, 0);
+            ctx.shadowBlur = 0;
+            
+            ctx.fillStyle = '#333';
+            ctx.beginPath();
+            ctx.arc(-10, -8, 3, 0, Math.PI * 2);
+            ctx.arc(10, -8, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 5, 8, 0.2 * Math.PI, 0.8 * Math.PI);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+        
+        // 绘制敌人
+        function drawEnemy(enemy) {
+            ctx.save();
+            ctx.translate(enemy.x, enemy.y);
+            
+            switch(enemy.shape) {
+                case 'circle':
+                    ctx.fillStyle = enemy.color;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, enemy.size/2, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    for (let i = 0; i < 5; i++) {
+                        const angle = (i / 5) * Math.PI * 2;
+                        const dist = enemy.size/3;
+                        const x = Math.cos(angle) * dist;
+                        const y = Math.sin(angle) * dist;
+                        
+                        ctx.beginPath();
+                        ctx.arc(x, y, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    break;
+                    
+                case 'blob':
+                    ctx.fillStyle = enemy.color;
+                    ctx.beginPath();
+                    for (let i = 0; i < 8; i++) {
+                        const angle = (i / 8) * Math.PI * 2;
+                        const radius = enemy.size/2 + (i % 2 === 0 ? 5 : -2);
+                        const x = Math.cos(angle) * radius;
+                        const y = Math.sin(angle) * radius;
+                        
+                        if (i === 0) {
+                            ctx.moveTo(x, y);
+                        } else {
+                            ctx.lineTo(x, y);
+                        }
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.beginPath();
+                    ctx.ellipse(-enemy.size/4, -enemy.size/4, enemy.size/6, enemy.size/8, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                    
+                case 'oval':
+                    ctx.fillStyle = enemy.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, enemy.size/2, enemy.size/3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = '#5D4037';
+                    ctx.lineWidth = 2;
+                    for (let i = 0; i < 6; i++) {
+                        const angle = (i / 6) * Math.PI * 2;
+                        const startX = Math.cos(angle) * (enemy.size/2 - 2);
+                        const startY = Math.sin(angle) * (enemy.size/3 - 2);
+                        const endX = Math.cos(angle) * (enemy.size/2 + 8);
+                        const endY = Math.sin(angle) * (enemy.size/3 + 5);
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(startX, startY);
+                        ctx.lineTo(endX, endY);
+                        ctx.stroke();
+                    }
+                    
+                    ctx.fillStyle = '#333';
+                    ctx.beginPath();
+                    ctx.arc(-3, -5, 2, 0, Math.PI * 2);
+                    ctx.arc(3, -5, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                    
+                case 'amoeba':
+                    ctx.fillStyle = enemy.color;
+                    ctx.beginPath();
+                    for (let i = 0; i < 12; i++) {
+                        const angle = (i / 12) * Math.PI * 2;
+                        const radius = enemy.size/2 + Math.sin(angle * 3) * 5;
+                        const x = Math.cos(angle) * radius;
+                        const y = Math.sin(angle) * radius;
+                        
+                        if (i === 0) {
+                            ctx.moveTo(x, y);
+                        } else {
+                            ctx.lineTo(x, y);
+                        }
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'rgba(76, 175, 80, 0.7)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, enemy.size/3, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#2E7D32';
+                    for (let i = 0; i < 4; i++) {
+                        const angle = (i / 4) * Math.PI * 2;
+                        const dist = enemy.size/3;
+                        const x = Math.cos(angle) * dist;
+                        const y = Math.sin(angle) * dist;
+                        
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    break;
+            }
+            
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 3;
+            ctx.fillText(enemy.text, 0, 0);
+            ctx.shadowBlur = 0;
+            
+            if (enemy.health > 1) {
+                ctx.fillStyle = '#F44336';
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText(enemy.health, 0, -enemy.size/2 - 8);
+            }
+            
+            ctx.restore();
+        }
+        
+        // 绘制子弹
+        function drawBullet(bullet) {
+            ctx.save();
+            ctx.translate(bullet.x, bullet.y);
+            
+            ctx.fillStyle = '#4FC3F7';
+            ctx.beginPath();
+            ctx.moveTo(0, -8);
+            ctx.quadraticCurveTo(5, 0, 0, 8);
+            ctx.quadraticCurveTo(-5, 0, 0, -8);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(-2, -3, 2, 1, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+        
+        // 绘制粒子
+        function drawParticle(particle) {
+            ctx.save();
+            ctx.translate(particle.x, particle.y);
+            
+            ctx.fillStyle = particle.color;
+            ctx.globalAlpha = particle.alpha;
+            ctx.beginPath();
+            
+            if (particle.type === 'circle') {
+                ctx.arc(0, 0, particle.size, 0, Math.PI * 2);
+            } else if (particle.type === 'star') {
+                const spikes = 5;
+                const outerRadius = particle.size;
+                const innerRadius = particle.size / 2;
+                
+                let rotation = Math.PI / 2 * 3;
+                let x = 0;
+                let y = 0;
+                
+                ctx.moveTo(0, 0 - outerRadius);
+                
+                for (let i = 0; i < spikes; i++) {
+                    x = Math.cos(rotation) * outerRadius;
+                    y = Math.sin(rotation) * outerRadius;
+                    ctx.lineTo(x, y);
+                    rotation += Math.PI / spikes;
+                    
+                    x = Math.cos(rotation) * innerRadius;
+                    y = Math.sin(rotation) * innerRadius;
+                    ctx.lineTo(x, y);
+                    rotation += Math.PI / spikes;
+                }
+                
+                ctx.lineTo(0, 0 - outerRadius);
+            } else {
+                ctx.rect(-particle.size/2, -particle.size/2, particle.size, particle.size);
+            }
+            
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        // 绘制背景
+        function drawBackground() {
+            const bgIndex = (game.level - 1) % backgrounds.length;
+            const bg = backgrounds[bgIndex];
+            
+            ctx.fillStyle = bg.color;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0.05)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.font = 'bold 40px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(bg.name, canvas.width/2, canvas.height/2);
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            for (let i = 0; i < 5; i++) {
+                const cloudX = (i * 150 + game.backgroundY * 0.5) % (canvas.width + 300) - 150;
+                const cloudY = 50 + i * 40;
+                
+                ctx.beginPath();
+                ctx.arc(cloudX, cloudY, 20, 0, Math.PI * 2);
+                ctx.arc(cloudX + 25, cloudY - 10, 25, 0, Math.PI * 2);
+                ctx.arc(cloudX + 50, cloudY, 20, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // 生成敌人
+        function spawnEnemy() {
+            const now = Date.now();
+            if (now - game.lastEnemySpawn < 1000 / game.speedMultiplier) return;
+            
+            game.lastEnemySpawn = now;
+            
+            const typeIndex = Math.floor(Math.random() * enemyTypes.length);
+            const enemyType = enemyTypes[typeIndex];
+            
+            const enemy = {
+                x: Math.random() * (canvas.width - 50) + 25,
+                y: -30,
+                ...enemyType,
+                speed: enemyType.speed * game.speedMultiplier
+            };
+            
+            game.enemies.push(enemy);
+        }
+        
+        // 生成子弹
+        function shootBullet() {
+            const now = Date.now();
+            if (now - soap.lastShot < soap.shootDelay) return;
+            
+            soap.lastShot = now;
+            
+            game.bullets.push({
+                x: soap.x,
+                y: soap.y - soap.height/2,
+                width: 4,
+                height: 10,
+                speed: soap.bulletSpeed
+            });
+        }
+        
+        // 生成粒子
+        function createParticles(x, y, color, count, type = 'circle') {
+            for (let i = 0; i < count; i++) {
+                game.particles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 5 + 2,
+                    color: color,
+                    speedX: Math.random() * 6 - 3,
+                    speedY: Math.random() * 6 - 3,
+                    alpha: 1,
+                    life: 30,
+                    type: type
+                });
+            }
+        }
+        
+        // 更新游戏状态
+        function updateGame() {
+            if (!game.running) return;
+            
+            game.backgroundY += 2 * game.speedMultiplier;
+            
+            const targetX = game.mouseX;
+            const targetY = game.mouseY;
+            
+            soap.x += (targetX - soap.x) * 0.1;
+            soap.y += (targetY - soap.y) * 0.1;
+            
+            soap.x = Math.max(soap.width/2, Math.min(canvas.width - soap.width/2, soap.x));
+            soap.y = Math.max(soap.height/2, Math.min(canvas.height - soap.height/2, soap.y));
+            
+            if (game.isShooting) {
+                shootBullet();
+            }
+            
+            spawnEnemy();
+            
+            for (let i = game.bullets.length - 1; i >= 0; i--) {
+                const bullet = game.bullets[i];
+                bullet.y -= bullet.speed;
+                
+                if (bullet.y < -10) {
+                    game.bullets.splice(i, 1);
+                }
+            }
+            
+            for (let i = game.enemies.length - 1; i >= 0; i--) {
+                const enemy = game.enemies[i];
+                
+                const dx = soap.x - enemy.x;
+                const dy = soap.y - enemy.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                enemy.x += (dx / distance) * enemy.speed;
+                enemy.y += (dy / distance) * enemy.speed;
+                
+                const enemyRadius = enemy.size/2;
+                const soapRadius = Math.min(soap.width, soap.height)/2;
+                const enemyToSoap = Math.sqrt(
+                    Math.pow(enemy.x - soap.x, 2) + Math.pow(enemy.y - soap.y, 2)
+                );
+                
+                if (enemyToSoap < enemyRadius + soapRadius) {
+                    game.health -= 10;
+                    createParticles(enemy.x, enemy.y, enemy.color, 10);
+                    game.enemies.splice(i, 1);
+                    
+                    if (game.health <= 0) {
+                        game.health = 0;
+                        endGame();
+                    }
+                    
+                    updateUI();
+                    continue;
+                }
+                
+                for (let j = game.bullets.length - 1; j >= 0; j--) {
+                    const bullet = game.bullets[j];
+                    const bulletRadius = 5;
+                    const enemyToBullet = Math.sqrt(
+                        Math.pow(enemy.x - bullet.x, 2) + Math.pow(enemy.y - bullet.y, 2)
+                    );
+                    
+                    if (enemyToBullet < enemyRadius + bulletRadius) {
+                        enemy.health--;
+                        
+                        createParticles(bullet.x, bullet.y, enemy.color, 5, 'star');
+                        game.bullets.splice(j, 1);
+                        
+                        if (enemy.health <= 0) {
+                            game.levelScore += enemy.score;
+                            createParticles(enemy.x, enemy.y, enemy.color, 15, 'star');
+                            game.enemies.splice(i, 1);
+                            
+                            if (game.levelScore >= levelTargets[game.level]) {
+                                completeLevel();
+                            }
+                        }
+                        
+                        updateUI();
+                        break;
+                    }
+                }
+                
+                if (enemy.y > canvas.height + 50) {
+                    game.enemies.splice(i, 1);
+                }
+            }
+            
+            for (let i = game.particles.length - 1; i >= 0; i--) {
+                const particle = game.particles[i];
+                particle.x += particle.speedX;
+                particle.y += particle.speedY;
+                particle.alpha -= 1 / particle.life;
+                particle.life--;
+                
+                if (particle.life <= 0) {
+                    game.particles.splice(i, 1);
+                }
+            }
+        }
+        
+        // 绘制游戏
+        function drawGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            
+            for (const particle of game.particles) {
+                drawParticle(particle);
+            }
+            
+            for (const bullet of game.bullets) {
+                drawBullet(bullet);
+            }
+            
+            for (const enemy of game.enemies) {
+                drawEnemy(enemy);
+            }
+            
+            drawSoap();
+        }
+        
+        // 更新UI显示
+        function updateUI() {
+            scoreDisplay.textContent = `分数: ${game.levelScore}`;
+            levelDisplay.textContent = `第${game.level}关`;
+            
+            const healthPercent = (game.health / game.maxHealth) * 100;
+            healthBar.style.width = `${healthPercent}%`;
+            
+            if (healthPercent > 60) {
+                healthBar.style.background = 'linear-gradient(to right, #4CAF50, #8BC34A)';
+                healthText.style.color = '#4CAF50';
+            } else if (healthPercent > 30) {
+                healthBar.style.background = 'linear-gradient(to right, #FF9800, #FFB74D)';
+                healthText.style.color = '#FF9800';
+            } else {
+                healthBar.style.background = 'linear-gradient(to right, #F44336, #EF5350)';
+                healthText.style.color = '#F44336';
+            }
+        }
+        
+        // 完成当前关卡
+        function completeLevel() {
+            game.levelComplete = true;
+            game.running = false;
+            
+            levelScoreText.textContent = `本关分数: ${game.levelScore}`;
+            nextLevelText.textContent = `下一关目标: ${levelTargets[game.level + 1] ? levelTargets[game.level + 1] : '---'}分`;
+            
+            levelCompleteScreen.style.display = 'flex';
+        }
+        
+        // 进入下一关
+        function nextLevel() {
+            game.level++;
+            game.levelScore = 0;
+            game.speedMultiplier = levelSpeedMultipliers[game.level];
+            game.levelComplete = false;
+            game.running = true;
+            
+            game.health = Math.min(game.maxHealth, game.health + 30);
+            
+            game.enemies = [];
+            game.bullets = [];
+            
+            levelCompleteScreen.style.display = 'none';
+            updateUI();
+        }
+        
+        // 游戏结束
+        function endGame() {
+            game.gameOver = true;
+            game.running = false;
+            
+            finalScoreText.textContent = `你的分数: ${game.levelScore}`;
+            finalLevelText.textContent = `到达关卡: ${game.level}`;
+            
+            gameOverScreen.style.display = 'flex';
+        }
+        
+        // 游戏主循环
+        function gameLoop() {
+            updateGame();
+            drawGame();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 触摸反馈效果
+        function createTouchFeedback(x, y) {
+            const feedback = document.createElement('div');
+            feedback.className = 'touch-feedback';
+            feedback.style.left = (x - 30) + 'px';
+            feedback.style.top = (y - 30) + 'px';
+            document.getElementById('game-container').appendChild(feedback);
+            
+            setTimeout(() => {
+                feedback.remove();
+            }, 600);
+        }
+        
+        // 淘宝店铺链接 - 唤起淘宝APP
+        function openTaobaoShop() {
+            // 淘宝APP Scheme
+            const taobaoScheme = 'taobao://shop.m.taobao.com/shop/shop_index.htm?shop_id=33196364';
+            
+            // 备用网页链接（如果APP未安装）
+            const webUrl = 'https://shop.m.taobao.com/shop/shop_index.htm?shop_id=33196364';
+            
+            // 尝试唤起淘宝APP
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = taobaoScheme;
+            document.body.appendChild(iframe);
+            
+            // 如果APP未安装，3秒后跳转网页版
+            setTimeout(() => {
+                document.body.removeChild(iframe);
+                window.location.href = webUrl;
+            }, 3000);
+            
+            // 创建点击反馈
+            createTouchFeedback(canvas.width/2, canvas.height - 50);
+        }
+        
+        // 事件监听器
+        function setupEventListeners() {
+            // 窗口大小调整
+            window.addEventListener('resize', resizeCanvas);
+            
+            // 鼠标移动
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                game.mouseX = e.clientX - rect.left;
+                game.mouseY = e.clientY - rect.top;
+            });
+            
+            // 鼠标按下（射击）
+            canvas.addEventListener('mousedown', (e) => {
+                game.isShooting = true;
+                if (e.button === 0) {
+                    shootBullet();
+                }
+                createTouchFeedback(e.clientX, e.clientY);
+            });
+            
+            // 鼠标抬起（停止射击）
+            canvas.addEventListener('mouseup', () => {
+                game.isShooting = false;
+            });
+            
+            // 触摸控制（移动设备）
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                
+                if (e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    const rect = canvas.getBoundingClientRect();
+                    
+                    // 更新香皂位置
+                    game.mouseX = touch.clientX - rect.left;
+                    game.mouseY = touch.clientY - rect.top;
+                    
+                    // 开始射击
+                    game.isShooting = true;
+                    shootBullet();
+                    
+                    // 触摸反馈
+                    createTouchFeedback(touch.clientX, touch.clientY);
+                    
+                    // 保存触摸ID
+                    game.touchId = touch.identifier;
+                }
+            });
+            
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                
+                // 找到对应的触摸点
+                for (let i = 0; i < e.touches.length; i++) {
+                    const touch = e.touches[i];
+                    if (touch.identifier === game.touchId) {
+                        const rect = canvas.getBoundingClientRect();
+                        game.mouseX = touch.clientX - rect.left;
+                        game.mouseY = touch.clientY - rect.top;
+                        break;
+                    }
+                }
+            });
+            
+            canvas.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                
+                // 检查是否所有触摸点都结束了
+                if (e.touches.length === 0) {
+                    game.isShooting = false;
+                    game.touchId = null;
+                } else {
+                    // 还有触摸点，找到新的主触摸点
+                    const touch = e.touches[0];
+                    const rect = canvas.getBoundingClientRect();
+                    game.mouseX = touch.clientX - rect.left;
+                    game.mouseY = touch.clientY - rect.top;
+                    game.touchId = touch.identifier;
+                }
+            });
+            
+            canvas.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                game.isShooting = false;
+                game.touchId = null;
+            });
+            
+            // 防止页面滚动（移动设备）
+            document.body.addEventListener('touchmove', function(e) {
+                if (e.target.tagName !== 'CANVAS') {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+            
+            // 按钮事件
+            restartBtn.addEventListener('click', () => {
+                gameOverScreen.style.display = 'none';
+                initGame();
+                createTouchFeedback(canvas.width/2, canvas.height/2);
+            });
+            
+            continueBtn.addEventListener('click', () => {
+                nextLevel();
+                createTouchFeedback(canvas.width/2, canvas.height/2);
+            });
+            
+            // 防止上下文菜单
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+        
+        // 初始化
+        function init() {
+            resizeCanvas();
+            setupEventListeners();
+            initGame();
+            gameLoop();
+        }
+        
+        // 启动游戏
+        window.onload = init;
+    </script>
+</body>
+</html>
